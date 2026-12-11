@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>히라가나 손글씨 학습</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    .jp-font {
+      font-family: 'Noto Sans JP', sans-serif;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .canvas-wrapper {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.94); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .soft-shadow {
+      box-shadow: 0 12px 32px -6px rgba(16, 24, 32, 0.08), 0 4px 12px -2px rgba(16, 24, 32, 0.04);
+    }
+  </style>
+</head>
+<body class="bg-[#F4F6F9] text-[#101820] min-h-screen flex flex-col">
+
+  <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#FF6600] to-[#F39C12] text-white jp-font font-bold flex items-center justify-center text-base shadow-sm">
+          あ
+        </span>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold text-[#101820] leading-tight">히라가나 손글씨</h1>
+          <p class="text-[11px] text-slate-400 font-medium">46자 쓰기 연습</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-shuffle" onclick="toggleShuffle()" title="순서 섞기"
+          class="px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold border border-slate-200 bg-white text-[#101820] hover:bg-slate-50 active:scale-95 transition-all flex items-center gap-1.5 shadow-sm">
+          <svg class="w-3.5 h-3.5 text-[#FF6600]" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>
+          </svg>
+          <span id="shuffle-label">순서대로</span>
+        </button>
+
+        <button id="btn-review-mode" onclick="toggleReviewMode()"
+          class="px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold bg-[#101820] text-white hover:bg-slate-800 active:scale-95 transition-all flex items-center gap-1.5 shadow-sm">
+          <span>오답 복습</span>
+          <span id="wrong-count-badge" class="px-1.5 py-0.5 text-[11px] rounded-full bg-[#FF6600] text-white font-extrabold">0</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="bg-slate-50/90 border-t border-slate-200/60">
+      <div id="row-filter-container" class="max-w-3xl mx-auto px-4 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-4">
+    <div class="mb-3.5">
+      <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-slate-600 mb-1.5 px-1">
+        <span id="mode-indicator" class="text-[#101820] flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-[#FF6600]"></span>
+          <span id="current-category-label">전체 (46자)</span>
+        </span>
+        <span>
+          <span id="current-index" class="text-[#101820] font-extrabold">1</span>
+          <span class="text-slate-400"> / </span>
+          <span id="total-count">46</span>
+        </span>
+      </div>
+      <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+        <div id="progress-bar" class="h-full bg-gradient-to-r from-[#F39C12] to-[#FF6600] rounded-full transition-all duration-300" style="width: 2%;"></div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-3xl soft-shadow border border-slate-200/70 p-4 sm:p-6 flex flex-col items-center">
+      <div class="w-full flex items-center justify-between gap-2 mb-1">
+        <div class="flex items-center gap-1.5">
+          <span id="card-row-badge" class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-extrabold">아행</span>
+          <span class="px-3 py-1 rounded-full bg-orange-50 text-[#FF6600] border border-orange-200/70 text-xs font-bold flex items-center gap-1">
+            <span>획수:</span>
+            <span id="drawn-strokes-count" class="font-extrabold">0</span>
+            <span class="text-orange-300">/</span>
+            <span id="target-strokes-count" class="text-slate-500">3획</span>
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <span id="mastered-badge" class="hidden px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">✓ 암기완료</span>
+          <span id="needs-review-badge" class="hidden px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 text-xs font-bold border border-rose-200">★ 오답노트</span>
+        </div>
+      </div>
+
+      <div class="text-center my-1.5 sm:my-2">
+        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">발음을 보고 히라가나 쓰기</p>
+        <div class="flex items-baseline justify-center gap-2">
+          <h2 id="prompt-hangul" class="text-5xl sm:text-6xl font-extrabold text-[#101820] tracking-tight">아</h2>
+          <span id="prompt-note" class="text-sm font-bold text-[#FF6600]"></span>
+        </div>
+      </div>
+
+      <div class="relative w-full max-w-[300px] sm:max-w-[320px] aspect-square my-2.5 rounded-2xl border-2 border-slate-200 bg-[#FAFBFD] overflow-hidden canvas-wrapper shadow-inner transition-colors duration-300" id="canvas-container">
+        <svg class="absolute inset-0 w-full h-full pointer-events-none z-0" xmlns="http://www.w3.org/2000/svg">
+          <line x1="50%" y1="0" x2="50%" y2="100%" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="6,6" />
+          <line x1="0" y1="50%" x2="100%" y2="50%" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="6,6" />
+          <rect x="4" y="4" width="calc(100% - 8px)" height="calc(100% - 8px)" rx="12" fill="none" stroke="#E2E8F0" stroke-width="1" />
+        </svg>
+
+        <div id="trace-guide-layer" class="absolute inset-0 flex items-center justify-center pointer-events-none z-0 opacity-0 transition-opacity duration-200">
+          <span id="trace-guide-char" class="jp-font text-[195px] sm:text-[215px] font-normal text-slate-300/85 leading-none select-none">あ</span>
+        </div>
+
+        <div id="comparison-overlay-layer" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none z-20 animate-pop">
+          <span id="comparison-char" class="jp-font text-[195px] sm:text-[215px] font-bold leading-none select-none opacity-35 transition-colors duration-300 text-emerald-500">あ</span>
+          <div id="comparison-legend" class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-sm border border-slate-200 shadow-sm flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+            <span id="legend-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <span>정답 겹쳐보기</span>
+          </div>
+          <div class="absolute bottom-2.5 left-2.5 px-3 py-1 rounded-xl bg-[#101820]/90 text-white backdrop-blur-sm shadow-sm flex items-center gap-2">
+            <span id="mini-answer-char" class="jp-font text-xl font-bold text-[#F39C12]">あ</span>
+            <span id="mini-answer-romaji" class="text-xs font-semibold text-slate-200">a · 3획</span>
+          </div>
+        </div>
+
+        <canvas id="handwriting-canvas" class="relative z-10 w-full h-full cursor-crosshair block"></canvas>
+      </div>
+
+      <div id="grading-result-panel" class="hidden w-full max-w-[320px] mb-3 p-3.5 rounded-2xl border transition-all animate-pop">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-2">
+            <span id="result-badge-icon" class="w-7 h-7 rounded-full flex items-center justify-center text-sm font-extrabold text-white bg-emerald-500">O</span>
+            <div>
+              <h3 id="result-title" class="text-sm sm:text-base font-extrabold text-[#101820] leading-tight">정답입니다! 🎉</h3>
+              <p id="result-subtitle" class="text-[11px] font-semibold text-slate-500">모양과 비율이 매우 정확해요</p>
+            </div>
+          </div>
+          <div class="text-right">
+            <span class="text-[10px] font-bold text-slate-400 block">유사도</span>
+            <span id="result-score-text" class="text-lg font-extrabold text-emerald-600">88%</span>
+          </div>
+        </div>
+
+        <div class="w-full h-2 bg-slate-200/80 rounded-full overflow-hidden my-2">
+          <div id="result-score-bar" class="h-full rounded-full transition-all duration-500 bg-emerald-500" style="width: 88%;"></div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-200/60">
+          <p id="result-tip-text" class="text-[11px] text-slate-600 font-medium leading-snug flex-1">가로획 → 세로곡선 → 둥글게 감아 마무리</p>
+          <button id="btn-manual-override" onclick="manualOverrideCorrect()"
+            class="hidden shrink-0 px-2.5 py-1 rounded-full bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold shadow-sm active:scale-95 transition-all">
+            정답으로 인정하기
+          </button>
+        </div>
+      </div>
+
+      <div class="w-full max-w-[320px] flex items-center justify-between gap-1.5 mt-0.5 mb-3.5">
+        <button id="btn-toggle-hint" onclick="toggleTraceHint()"
+          class="px-3 py-2 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:scale-95 transition-all flex items-center gap-1 shadow-sm">
+          <span id="hint-btn-text">가이드</span>
+        </button>
+
+        <button id="btn-undo" onclick="undoStroke()"
+          class="px-3 py-2 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:scale-95 transition-all flex items-center gap-1 shadow-sm">
+          <span>되돌리기</span>
+        </button>
+
+        <button onclick="resetCurrentAttempt()"
+          class="px-3 py-2 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 active:scale-95 transition-all flex items-center gap-1 shadow-sm">
+          <span>지우기</span>
+        </button>
+      </div>
+
+      <div class="w-full max-w-[320px]">
+        <div id="action-before-grade" class="flex items-center gap-2.5">
+          <button onclick="prevCard()" aria-label="이전 글자"
+            class="p-3.5 rounded-full border border-slate-200 bg-white text-[#101820] hover:bg-slate-50 active:scale-95 transition-all shadow-sm">◀</button>
+
+          <button onclick="gradeHandwriting()"
+            class="flex-1 py-3.5 px-6 rounded-full bg-gradient-to-r from-[#FF6600] to-[#F39C12] hover:brightness-105 text-white font-extrabold text-base shadow-md shadow-[#FF6600]/25 active:scale-98 transition-all flex items-center justify-center gap-2">
+            <span>채점하기</span>
+          </button>
+
+          <button onclick="nextCard()" aria-label="다음 글자"
+            class="p-3.5 rounded-full border border-slate-200 bg-white text-[#101820] hover:bg-slate-50 active:scale-95 transition-all shadow-sm">▶</button>
+        </div>
+
+        <div id="action-after-grade" class="hidden grid grid-cols-2 gap-2.5 animate-pop">
+          <button onclick="resetCurrentAttempt()"
+            class="py-3.5 px-4 rounded-full bg-white hover:bg-slate-50 text-[#101820] border-2 border-[#101820] font-extrabold text-sm sm:text-base active:scale-95 transition-all flex items-center justify-center gap-1.5">
+            <span>다시 쓰기</span>
+          </button>
+
+          <button onclick="nextCard()"
+            class="py-3.5 px-4 rounded-full bg-[#101820] hover:bg-slate-800 text-white font-extrabold text-sm sm:text-base shadow-md active:scale-95 transition-all flex items-center justify-center gap-1.5">
+            <span>다음 문제</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const HIRAGANA_DATA = [
+      { id: "a", kana: "あ", hangul: "아", romaji: "a", row: "아행", strokes: 3, tip: "가로획 → 세로곡선 → 둥글게 감아 마무리" },
+      { id: "i", kana: "い", hangul: "이", romaji: "i", row: "아행", strokes: 2, tip: "왼쪽 곡선 획 → 오른쪽 짧은 획" },
+      { id: "u", kana: "う", hangul: "우", romaji: "u", row: "아행", strokes: 2, tip: "위쪽 점/짧은 획 → 아래 곡선 획" },
+      { id: "e", kana: "え", hangul: "에", romaji: "e", row: "아행", strokes: 2, tip: "위 짧은 획 → 꺾어 내려오며 곡선 마무리" },
+      { id: "o", kana: "お", hangul: "오", romaji: "o", row: "아행", strokes: 3, tip: "가로획 → 세로 감아돌기 → 오른쪽 점" },
+      { id: "ka", kana: "か", hangul: "카", romaji: "ka", row: "카행", strokes: 3, tip: "왼쪽 곡선 → 가운데 세로획 → 오른쪽 점" },
+      { id: "ki", kana: "き", hangul: "키", romaji: "ki", row: "카행", strokes: 4, tip: "위 가로획 → 아래 가로획 → 사선 → 아래 곡선" },
+      { id: "ku", kana: "く", hangul: "쿠", romaji: "ku", row: "카행", strokes: 1, tip: "한 획으로 왼쪽으로 뾰족하게 꺾어 내려오기" },
+      { id: "ke", kana: "け", hangul: "케", romaji: "ke", row: "카행", strokes: 3, tip: "왼쪽 세로획 → 위 가로획 → 오른쪽 세로획" },
+      { id: "ko", kana: "こ", hangul: "코", romaji: "ko", row: "카행", strokes: 2, tip: "위쪽 가로획 → 아래쪽 가로획" },
+      { id: "sa", kana: "さ", hangul: "사", romaji: "sa", row: "사행", strokes: 3, tip: "위 가로획 → 아래 가로획 → 왼쪽 아래 곡선" },
+      { id: "shi", kana: "し", hangul: "시", romaji: "shi", row: "사행", strokes: 1, tip: "위에서 아래로 내려오며 오른쪽으로 부드럽게 휘기" },
+      { id: "su", kana: "す", hangul: "스", romaji: "su", row: "사행", strokes: 2, tip: "가로획 → 세로 내려와 고리 감고 아래로 내리기" },
+      { id: "se", kana: "세", hangul: "세", romaji: "se", row: "사행", strokes: 3, tip: "가로획 → 왼쪽 세로획 → 오른쪽 꺾인 획" },
+      { id: "so", kana: "そ", hangul: "소", romaji: "so", row: "사행", strokes: 1, tip: "지그재그로 꺾으며 아래로 내려오는 한 획" },
+      { id: "ta", kana: "た", hangul: "타", romaji: "ta", row: "타행", strokes: 4, tip: "사선 가로획 → 왼쪽 아래 곡선 → 오른쪽 두 획" },
+      { id: "chi", kana: "ち", hangul: "치", romaji: "chi", row: "타행", strokes: 2, tip: "위 가로획 → 세로로 내려오며 오른쪽 곡선" },
+      { id: "tsu", kana: "つ", hangul: "츠", romaji: "tsu", row: "타행", strokes: 1, tip: "위로 살짝 올렸다가 둥글게 감아 아래로 내리기" },
+      { id: "te", kana: "て", hangul: "테", romaji: "te", row: "타행", strokes: 1, tip: "오른쪽으로 뻗었다가 안쪽으로 휘어 내려오기" },
+      { id: "to", kana: "と", hangul: "토", romaji: "to", row: "타행", strokes: 2, tip: "비슷한 'て' 모양에서 아래쪽을 둥글게 감기" },
+      { id: "na", kana: "나", hangul: "나", romaji: "na", row: "나행", strokes: 4, tip: "가로획 → 세로획 → 오른쪽 두 획" },
+      { id: "ni", kana: "니", hangul: "니", romaji: "ni", row: "나행", strokes: 3, tip: "왼쪽 세로획 → 위 가로획 → 아래 가로획" },
+      { id: "nu", kana: "누", hangul: "누", romaji: "nu", row: "나행", strokes: 2, tip: "세로획 → 교차하며 고리 감아 오른쪽 꼬리" },
+      { id: "ne", kana: "네", hangul: "네", romaji: "ne", row: "나행", strokes: 2, tip: "왼쪽 세로획 → 위에서 내려와 고리·꼬리 마무리" },
+      { id: "no", kana: "노", hangul: "노", romaji: "no", row: "나행", strokes: 1, tip: "왼쪽 위에서 시작해 둥글고 크게 감아 내리기" },
+      { id: "ha", kana: "하", hangul: "하", romaji: "ha", row: "하행", strokes: 3, tip: "왼쪽 세로획 → 가운데 가로획 → 오른쪽 곡선" },
+      { id: "hi", kana: "히", hangul: "히", romaji: "hi", row: "하행", strokes: 1, tip: "왼쪽 위에서 아래로 내려와 둥글게 감아 올리기" },
+      { id: "fu", kana: "후", hangul: "후", romaji: "fu", row: "하행", strokes: 4, tip: "가운데 획 → 왼쪽 아래 점 → 오른쪽 위 점 → 오른쪽 아래 점" },
+      { id: "he", kana: "헤", hangul: "헤", romaji: "he", row: "하행", strokes: 1, tip: "위로 솟았다가 길게 내려오는 산 모양 한 획" },
+      { id: "ho", kana: "호", hangul: "호", romaji: "ho", row: "하행", strokes: 4, tip: "세로획 → 위 가로획 → 아래 가로획 → 오른쪽 곡선" },
+      { id: "ma", kana: "마", hangul: "마", romaji: "ma", row: "마행", strokes: 3, tip: "위 가로획 → 아래 가로획 → 세로 내려와 왼쪽 감기" },
+      { id: "mi", kana: "미", hangul: "미", romaji: "mi", row: "마행", strokes: 2, tip: "위쪽 꺾인 획 → 아래쪽 곡선 획" },
+      { id: "mu", kana: "무", hangul: "무", romaji: "mu", row: "마행", strokes: 3, tip: "가로획 → 세로 고리 감기 → 양쪽 점" },
+      { id: "me", kana: "메", hangul: "메", romaji: "me", row: "마행", strokes: 2, tip: "사선 내려오기 → 교차해 둥글게 감아 내리기" },
+      { id: "mo", kana: "모", hangul: "모", romaji: "mo", row: "마행", strokes: 3, tip: "세로 곡선 → 위 가로획 → 아래 가로획" },
+      { id: "ya", kana: "야", hangul: "야", romaji: "ya", row: "야행", strokes: 3, tip: "사선 곡선 → 가운데 내려오는 획 → 오른쪽 획" },
+      { id: "yu", kana: "유", hangul: "유", romaji: "yu", row: "야행", strokes: 2, tip: "왼쪽 세로 곡선 → 고리 감아 오른쪽으로 연결" },
+      { id: "yo", kana: "요", hangul: "요", romaji: "yo", row: "야행", strokes: 2, tip: "위 가로획 → 세로 꺾어 아래 가로획 마무리" },
+      { id: "ra", kana: "라", hangul: "라", romaji: "ra", row: "라행", strokes: 2, tip: "위 짧은 획 → 아래로 내려와 둥글게 감기" },
+      { id: "ri", kana: "리", hangul: "리", romaji: "ri", row: "라행", strokes: 2, tip: "왼쪽 짧은 획 → 오른쪽 길게 내리며 살짝 휘기" },
+      { id: "ru", kana: "루", hangul: "루", romaji: "ru", row: "라행", strokes: 1, tip: "내려오다 고리를 만들고 오른쪽으로 감아 마무리" },
+      { id: "re", kana: "레", hangul: "레", romaji: "re", row: "라행", strokes: 1, tip: "세로로 내려왔다가 부드럽게 꺾어 위로 올리기" },
+      { id: "ro", kana: "로", hangul: "로", romaji: "ro", row: "라행", strokes: 1, tip: "내려오다 고리 만들고 오른쪽으로 살짝 빼기" },
+      { id: "wa", kana: "와", hangul: "와", romaji: "wa", row: "와행", strokes: 2, tip: "왼쪽 세로획 → 위로 올라가 둥글게 감아 내리기" },
+      { id: "wo", kana: "を", hangul: "오", romaji: "wo", row: "와행", strokes: 3, tip: "가로획 → 아래 꺾인 획 → 오른쪽 둥근 곡선", note: "조사(を)" },
+      { id: "n", kana: "ん", hangul: "응", romaji: "n", row: "와행", strokes: 1, tip: "위에서 내려와 꺾고 오른쪽으로 둥글게 휘어 올리기" }
+    ];
+
+    const ROWS = ["전체", "아행", "카행", "사행", "타행", "나행", "하행", "마행", "야행", "라행", "와행"];
+    const STORAGE_KEY = "hiragana_handwriting_state_v1";
+    let progressMap = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+
+    let selectedRow = "전체", isShuffled = false, isReviewMode = false, isHintVisible = false, isGraded = false;
+    let deck = [], currentIndex = 0, strokes = [], currentStroke = null, isDrawing = false;
+
+    const canvas = document.getElementById("handwriting-canvas");
+    const ctx = canvas.getContext("2d");
+
+    function saveProgress() { localStorage.setItem(STORAGE_KEY, JSON.stringify(progressMap)); }
+    function getWrongIds() { return HIRAGANA_DATA.filter(i => progressMap[i.id]?.needsReview).map(i => i.id); }
+    function updateWrongBadge() { document.getElementById("wrong-count-badge").textContent = getWrongIds().length; }
+
+    function renderRowFilters() {
+      const container = document.getElementById("row-filter-container");
+      container.innerHTML = "";
+      ROWS.forEach(row => {
+        const active = !isReviewMode && selectedRow === row;
+        const btn = document.createElement("button");
+        btn.textContent = row === "전체" ? "전체 (46자)" : row;
+        btn.className = active
+          ? "shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-[#FF6600] text-white shadow-sm"
+          : "shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200";
+        btn.onclick = () => { isReviewMode = false; selectedRow = row; rebuildDeck(true); };
+        container.appendChild(btn);
+      });
+    }
+
+    function rebuildDeck(resetIndex = true) {
+      let pool = HIRAGANA_DATA.slice();
+      if (isReviewMode) {
+        const ids = new Set(getWrongIds());
+        pool = pool.filter(i => ids.has(i.id));
+        if (!pool.length) { pool = HIRAGANA_DATA.slice(); isReviewMode = false; }
+      } else if (selectedRow !== "전체") {
+        pool = pool.filter(i => i.row === selectedRow);
+      }
+      if (isShuffled) pool.sort(() => Math.random() - 0.5);
+      deck = pool;
+      if (resetIndex) currentIndex = 0;
+      if (currentIndex >= deck.length) currentIndex = 0;
+      renderRowFilters();
+      updateWrongBadge();
+      loadCard();
+    }
+
+    function toggleShuffle() {
+      isShuffled = !isShuffled;
+      document.getElementById("shuffle-label").textContent = isShuffled ? "섞기 켜짐" : "순서대로";
+      rebuildDeck(true);
+    }
+
+    function toggleReviewMode() {
+      if (!isReviewMode && !getWrongIds().length) return alert("오답노트에 저장된 글자가 없어요!");
+      isReviewMode = !isReviewMode;
+      rebuildDeck(true);
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redrawStrokes();
+    }
+
+    function redrawStrokes() {
+      const rect = canvas.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(8, rect.width * 0.036);
+      ctx.strokeStyle = "#101820";
+      const all = currentStroke ? [...strokes, currentStroke] : strokes;
+      for (const s of all) {
+        if (!s.length) continue;
+        ctx.beginPath();
+        ctx.moveTo(s[0].x, s[0].y);
+        for (let i = 1; i < s.length; i++) ctx.lineTo(s[i].x, s[i].y);
+        if (s.length === 1) ctx.lineTo(s[0].x + 0.1, s[0].y + 0.1);
+        ctx.stroke();
+      }
+      document.getElementById("drawn-strokes-count").textContent = strokes.length;
+    }
+
+    function getPos(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    canvas.addEventListener("pointerdown", e => {
+      if (isGraded) return;
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      isDrawing = true;
+      currentStroke = [getPos(e)];
+      redrawStrokes();
+    });
+
+    canvas.addEventListener("pointermove", e => {
+      if (!isDrawing || isGraded || !currentStroke) return;
+      e.preventDefault();
+      currentStroke.push(getPos(e));
+      redrawStrokes();
+    });
+
+    function endDraw() {
+      if (!isDrawing) return;
+      isDrawing = false;
+      if (currentStroke?.length) strokes.push(currentStroke);
+      currentStroke = null;
+      redrawStrokes();
+    }
+    canvas.addEventListener("pointerup", endDraw);
+    canvas.addEventListener("pointercancel", endDraw);
+
+    function undoStroke() { if (!isGraded && strokes.length) { strokes.pop(); redrawStrokes(); } }
+
+    function resetCurrentAttempt() {
+      strokes = []; currentStroke = null; isDrawing = false; isGraded = false;
+      document.getElementById("grading-result-panel").classList.add("hidden");
+      document.getElementById("comparison-overlay-layer").classList.add("hidden");
+      document.getElementById("action-after-grade").classList.add("hidden");
+      document.getElementById("action-before-grade").classList.remove("hidden");
+      document.getElementById("canvas-container").classList.remove("border-emerald-400", "border-rose-400");
+      redrawStrokes();
+    }
+
+    function toggleTraceHint() {
+      isHintVisible = !isHintVisible;
+      const layer = document.getElementById("trace-guide-layer");
+      layer.classList.toggle("opacity-0", !isHintVisible);
+      layer.classList.toggle("opacity-100", isHintVisible);
+      document.getElementById("hint-btn-text").textContent = isHintVisible ? "가이드 끄기" : "가이드";
+    }
+
+    function loadCard() {
+      resetCurrentAttempt();
+      const card = deck[currentIndex];
+      document.getElementById("current-category-label").textContent =
+        isReviewMode ? `오답 복습 (${deck.length}자)` : (selectedRow === "전체" ? "전체 (46자)" : `${selectedRow} (${deck.length}자)`);
+      document.getElementById("current-index").textContent = currentIndex + 1;
+      document.getElementById("total-count").textContent = deck.length;
+      document.getElementById("progress-bar").style.width = `${Math.max(2, Math.round(((currentIndex + 1) / deck.length) * 100))}%`;
+      document.getElementById("card-row-badge").textContent = card.row;
+      document.getElementById("target-strokes-count").textContent = `${card.strokes}획`;
+      document.getElementById("prompt-hangul").textContent = card.hangul;
+      document.getElementById("prompt-note").textContent = card.note || "";
+      document.getElementById("trace-guide-char").textContent = card.kana;
+      document.getElementById("comparison-char").textContent = card.kana;
+      document.getElementById("mini-answer-char").textContent = card.kana;
+      document.getElementById("mini-answer-romaji").textContent = `${card.romaji} · ${card.strokes}획`;
+      document.getElementById("result-tip-text").textContent = card.tip;
+
+      const st = progressMap[card.id] || {};
+      document.getElementById("mastered-badge").classList.toggle("hidden", !st.mastered);
+      document.getElementById("needs-review-badge").classList.toggle("hidden", !st.needsReview);
+      updateWrongBadge();
+    }
+
+    function maskFromText(kana, size = 128) {
+      const c = document.createElement("canvas");
+      c.width = c.height = size;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, size, size);
+      g.fillStyle = "#000"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = `700 ${Math.round(size * 0.72)}px 'Noto Sans JP', sans-serif`;
+      g.fillText(kana, size / 2, size / 2 + size * 0.03);
+      return g.getImageData(0, 0, size, size).data;
+    }
+
+    function maskFromStrokes(size = 128) {
+      const c = document.createElement("canvas");
+      c.width = c.height = size;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, size, size);
+      const r = canvas.getBoundingClientRect();
+      const sx = size / (r.width || 1), sy = size / (r.height || 1);
+      g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = Math.max(5, size * 0.065); g.strokeStyle = "#000";
+      for (const s of strokes) {
+        if (!s.length) continue;
+        g.beginPath(); g.moveTo(s[0].x * sx, s[0].y * sy);
+        for (let i = 1; i < s.length; i++) g.lineTo(s[i].x * sx, s[i].y * sy);
+        if (s.length === 1) g.lineTo(s[0].x * sx + 0.1, s[0].y * sy + 0.1);
+        g.stroke();
+      }
+      return g.getImageData(0, 0, size, size).data;
+    }
+
+    function gradeHandwriting() {
+      if (isGraded) return;
+      if (!strokes.length) return alert("캔버스에 히라가나를 먼저 써보세요!");
+      const card = deck[currentIndex];
+      const ref = maskFromText(card.kana), usr = maskFromStrokes();
+      let refCnt = 0, usrCnt = 0, ov = 0;
+      for (let i = 0; i < ref.length; i += 4) {
+        const a = ref[i] < 128, b = usr[i] < 128;
+        if (a) refCnt++; if (b) usrCnt++; if (a && b) ov++;
+      }
+      const recall = refCnt ? ov / refCnt : 0, precision = usrCnt ? ov / usrCnt : 0;
+      const pen = Math.min(0.18, Math.abs(strokes.length - card.strokes) * 0.06);
+      const score = Math.max(15, Math.min(98, Math.round((recall * 0.65 + precision * 0.35 - pen) * 115)));
+      applyGradingUI(card, score, score >= 55);
+    }
+
+    function applyGradingUI(card, score, passed) {
+      isGraded = true;
+      document.getElementById("grading-result-panel").classList.remove("hidden");
+      document.getElementById("comparison-overlay-layer").classList.remove("hidden");
+      document.getElementById("action-before-grade").classList.add("hidden");
+      document.getElementById("action-after-grade").classList.remove("hidden");
+      document.getElementById("result-score-text").textContent = `${score}%`;
+      document.getElementById("result-score-bar").style.width = `${score}%`;
+
+      const box = document.getElementById("canvas-container");
+      const comp = document.getElementById("comparison-char");
+      const dot = document.getElementById("legend-dot");
+      const icon = document.getElementById("result-badge-icon");
+      const panel = document.getElementById("grading-result-panel");
+      const bar = document.getElementById("result-score-bar");
+      const sc = document.getElementById("result-score-text");
+
+      box.classList.remove("border-emerald-400", "border-rose-400");
+      if (passed) {
+        panel.className = "w-full max-w-[320px] mb-3 p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 transition-all animate-pop";
+        icon.className = "w-7 h-7 rounded-full flex items-center justify-center text-sm font-extrabold text-white bg-emerald-500";
+        icon.textContent = "O";
+        document.getElementById("result-title").textContent = "정답입니다! 🎉";
+        document.getElementById("result-subtitle").textContent = `${card.kana} (${card.romaji}) 모양이 잘 맞았어요`;
+        sc.className = "text-lg font-extrabold text-emerald-600";
+        bar.className = "h-full rounded-full transition-all duration-500 bg-emerald-500";
+        document.getElementById("btn-manual-override").classList.add("hidden");
+        comp.className = "jp-font text-[195px] sm:text-[215px] font-bold leading-none select-none opacity-35 transition-colors duration-300 text-emerald-500";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500";
+        box.classList.add("border-emerald-400");
+        progressMap[card.id] = { mastered: true, needsReview: false };
+      } else {
+        panel.className = "w-full max-w-[320px] mb-3 p-3.5 rounded-2xl border border-rose-200 bg-rose-50/70 transition-all animate-pop";
+        icon.className = "w-7 h-7 rounded-full flex items-center justify-center text-sm font-extrabold text-white bg-rose-500";
+        icon.textContent = "X";
+        document.getElementById("result-title").textContent = "조금 더 다듬어볼까요?";
+        document.getElementById("result-subtitle").textContent = `정답 ${card.kana} (${card.strokes}획)과 겹쳐서 비교해보세요`;
+        sc.className = "text-lg font-extrabold text-rose-600";
+        bar.className = "h-full rounded-full transition-all duration-500 bg-rose-500";
+        document.getElementById("btn-manual-override").classList.remove("hidden");
+        comp.className = "jp-font text-[195px] sm:text-[215px] font-bold leading-none select-none opacity-35 transition-colors duration-300 text-rose-500";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+        box.classList.add("border-rose-400");
+        progressMap[card.id] = { mastered: progressMap[card.id]?.mastered || false, needsReview: true };
+      }
+
+      saveProgress();
+      const st = progressMap[card.id] || {};
+      document.getElementById("mastered-badge").classList.toggle("hidden", !st.mastered);
+      document.getElementById("needs-review-badge").classList.toggle("hidden", !st.needsReview);
+      updateWrongBadge();
+    }
+
+    function manualOverrideCorrect() {
+      const card = deck[currentIndex];
+      const cur = parseInt(document.getElementById("result-score-text").textContent, 10) || 65;
+      applyGradingUI(card, Math.max(65, cur), true);
+    }
+
+    function nextCard() { currentIndex = (currentIndex + 1) % deck.length; loadCard(); }
+    function prevCard() { currentIndex = (currentIndex - 1 + deck.length) % deck.length; loadCard(); }
+
+    window.addEventListener("resize", resizeCanvas);
+    rebuildDeck(true);
+    requestAnimationFrame(resizeCanvas);
+  </script>
+</body>
+</html>
